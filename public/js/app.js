@@ -118,6 +118,7 @@
         clientId: state.clientId,
         name: state.profile.name,
         avatar: state.profile.avatar,
+        reconnectRoomCode: state.room ? state.room.code : '',
       });
     };
 
@@ -879,6 +880,26 @@
         window.PartySound.pop();
         send({ type: 'chat', text: btn.dataset.phrase });
       };
+    });
+
+    const refreshBtn = $('btn-refresh-lobby');
+    if (refreshBtn) {
+      refreshBtn.onclick = () => {
+        window.PartySound.pop();
+        send({ type: 'get_lobby' });
+        showToast('🔄 已刷新最新公開牌桌！');
+      };
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+        connect();
+      } else if (state.room) {
+        sendRaw({ type: 'get_room' });
+      } else {
+        sendRaw({ type: 'get_lobby' });
+      }
     });
   }
 

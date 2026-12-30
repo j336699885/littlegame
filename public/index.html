@@ -68,7 +68,7 @@
     </section>
 
     <div class="lobby-grid">
-      <!-- Left: 9 Games -->
+      <!-- 9 Games -->
       <section class="games-section">
         <div class="section-head">
           <h2>🎲 9 款精選同樂小遊戲</h2>
@@ -77,25 +77,27 @@
         <div id="catalog-grid" class="catalog-grid"></div>
       </section>
 
-      <!-- Right: Open Tables + Leaderboard -->
-      <aside class="lobby-sidebar">
-        <div class="panel">
-          <div class="panel-head">
-            <h3>🪑 公開進行中的牌桌</h3>
+      <!-- Open Tables (shown right at top on mobile!) -->
+      <section class="panel open-rooms-panel">
+        <div class="panel-head">
+          <h3>🪑 公開進行中的牌桌</h3>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btn-refresh-lobby" style="padding:3px 9px;font-size:12px;">🔄 刷新</button>
             <span class="badge-count" id="open-rooms-count">0</span>
           </div>
-          <div id="open-rooms-list" class="open-rooms-list">
-            <div class="empty-tip">目前還沒有公開牌桌，快從左邊開一桌當房主吧！</div>
-          </div>
         </div>
+        <div id="open-rooms-list" class="open-rooms-list">
+          <div class="empty-tip">目前還沒有公開牌桌，快開一桌當房主吧！</div>
+        </div>
+      </section>
 
-        <div class="panel">
-          <div class="panel-head">
-            <h3>🏆 金幣富豪榜</h3>
-            <span class="badge-sub">前 12 名</span>
-          </div>
-          <div id="leaderboard-list" class="leaderboard-list"></div>
+      <!-- Leaderboard -->
+      <aside class="panel leaderboard-panel">
+        <div class="panel-head">
+          <h3>🏆 金幣富豪榜</h3>
+          <span class="badge-sub">前 12 名</span>
         </div>
+        <div id="leaderboard-list" class="leaderboard-list"></div>
       </aside>
     </div>
   </main>

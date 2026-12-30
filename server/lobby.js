@@ -74,10 +74,29 @@ class LobbyManager {
   handleDisconnect(ws) {
     const conn = this.connections.get(ws);
     if (!conn) return;
-    if (conn.roomCode) {
-      this.leaveRoom(ws, true);
-    }
+    const clientId = conn.clientId;
+    const roomCode = conn.roomCode;
     this.connections.delete(ws);
+
+    if (roomCode && clientId) {
+      const room = this.rooms.get(roomCode);
+      // Only start grace timer if this client doesn't have another active connection in the same room
+      const hasOtherConn = Array.from(this.connections.values()).some(
+        (c) => c.clientId === clientId && c.roomCode === roomCode && !c.ws.closed
+      );
+      if (room && !hasOtherConn) {
+        room.scheduleDisconnect(clientId, () => {
+          room.removeHuman(clientId);
+          if (room.humanCount() === 0) {
+            room.destroy();
+            this.rooms.delete(room.code);
+          } else {
+            room.broadcastState();
+          }
+          this.broadcastLobby();
+        });
+      }
+    }
     this.broadcastLobby();
   }
 
@@ -142,7 +161,26 @@ class LobbyManager {
         avatars: AVATARS,
         reactions: REACTION_EMOJIS,
       });
-      this.sendLobbyState(ws);
+
+      // Re-attach if client was disconnected briefly from a room
+      const wantedCode = String(msg.reconnectRoomCode || '').trim().toUpperCase();
+      let resumedRoom = wantedCode ? this.rooms.get(wantedCode) : null;
+      if (!resumedRoom || !resumedRoom.hasHuman(clientId)) {
+        resumedRoom = null;
+        for (const r of this.rooms.values()) {
+          if (r.hasHuman(clientId)) {
+            resumedRoom = r;
+            break;
+          }
+        }
+      }
+      if (resumedRoom) {
+        resumedRoom.cancelDisconnect(clientId);
+        conn.roomCode = resumedRoom.code;
+        ws.sendJSON(resumedRoom.getFullState());
+      } else {
+        this.sendLobbyState(ws);
+      }
       this.broadcastLobby();
       return;
     }
@@ -152,6 +190,25 @@ class LobbyManager {
     if (!profile) return;
 
     switch (msg.type) {
+      case 'get_lobby': {
+        this.sendLobbyState(ws);
+        break;
+      }
+
+      case 'get_room': {
+        if (conn.roomCode) {
+          const room = this.rooms.get(conn.roomCode);
+          if (room) ws.sendJSON(room.getFullState());
+          else {
+            conn.roomCode = null;
+            ws.sendJSON({ type: 'left_room' });
+            this.sendLobbyState(ws);
+          }
+        } else {
+          this.sendLobbyState(ws);
+        }
+        break;
+      }
       case 'update_profile': {
         const rawName = String(msg.name || '').trim().slice(0, 14);
         if (rawName) {
@@ -517,10 +574,28 @@ class Room {
     this.podium = [];
     this.chatLog = [];
     this.voiceMembers = new Map();
+    this.disconnectTimers = new Map();
 
     this.addHuman(hostProfile, false);
     for (let i = 0; i < (opts.botCount || 0); i++) {
       this.addBot();
+    }
+  }
+
+  scheduleDisconnect(clientId, onTimeout) {
+    this.cancelDisconnect(clientId);
+    const t = setTimeout(() => {
+      this.disconnectTimers.delete(clientId);
+      onTimeout();
+    }, 45000);
+    this.disconnectTimers.set(clientId, t);
+  }
+
+  cancelDisconnect(clientId) {
+    const t = this.disconnectTimers.get(clientId);
+    if (t) {
+      clearTimeout(t);
+      this.disconnectTimers.delete(clientId);
     }
   }
 
@@ -735,6 +810,8 @@ class Room {
   }
 
   destroy() {
+    for (const t of this.disconnectTimers.values()) clearTimeout(t);
+    this.disconnectTimers.clear();
     if (this.engine) {
       this.engine.destroy();
       this.engine = null;
