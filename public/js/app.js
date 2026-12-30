@@ -18,6 +18,7 @@
     createGameId: 'crash',
     createRounds: 5,
     createBots: 2,
+    renderedChatIds: new Set(),
     pendingJoinCode: new URLSearchParams(window.location.search).get('room') || '',
   };
 
@@ -173,6 +174,8 @@
 
       case 'left_room':
         state.room = null;
+        state.renderedChatIds.clear();
+        $('chat-messages').innerHTML = '<div class="chat-sys">歡迎來到牌桌！本對話框已開啟安全過濾（禁止色情、不當言詞、廣告及連結）</div>';
         renderViewSwitch();
         break;
 
@@ -186,7 +189,16 @@
         break;
 
       case 'chat':
-        appendChatLine(`${msg.avatar} ${msg.fromName}：${msg.text}`, false);
+        appendUserChat(msg);
+        if (msg.fromId !== state.clientId) {
+          window.PartySound.click();
+        }
+        break;
+
+      case 'chat_blocked':
+        window.PartySound.boom();
+        appendBlockedNotice(msg.reason || '訊息未通過安全過濾');
+        showToast(`🛡️ ${msg.reason || '訊息未通過安全過濾'}`);
         break;
     }
   }
@@ -328,6 +340,12 @@
     $('room-game-emoji').textContent = meta.emoji;
     $('room-game-name').textContent = meta.name;
     $('room-spec-count').textContent = `👀 ${room.spectators.length} 觀戰`;
+
+    if (Array.isArray(room.chatLog)) {
+      for (const entry of room.chatLog) {
+        appendUserChat(entry);
+      }
+    }
 
     if (room.status === 'playing') {
       $('room-round-pill').textContent = `第 ${room.round} / ${room.totalRounds} 輪`;
@@ -505,7 +523,49 @@
     div.className = isSys ? 'chat-sys' : 'chat-line';
     div.textContent = text;
     box.appendChild(div);
-    while (box.children.length > 60) {
+    while (box.children.length > 70) {
+      box.removeChild(box.firstChild);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendBlockedNotice(reason) {
+    const box = $('chat-messages');
+    const div = document.createElement('div');
+    div.className = 'chat-blocked';
+    div.textContent = `🛡️ 系統攔截：${reason}`;
+    box.appendChild(div);
+    while (box.children.length > 70) {
+      box.removeChild(box.firstChild);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendUserChat(entry) {
+    if (!entry) return;
+    if (entry.id && state.renderedChatIds.has(entry.id)) return;
+    if (entry.id) state.renderedChatIds.add(entry.id);
+
+    const box = $('chat-messages');
+    const isMe = entry.fromId === state.clientId;
+    const row = document.createElement('div');
+    row.className = `chat-bubble-row ${isMe ? 'me' : 'other'}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'chat-meta';
+    const d = entry.ts ? new Date(entry.ts) : new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    meta.textContent = `${entry.avatar || '🐻'} ${entry.fromName}${entry.isHost ? ' 👑' : ''} · ${hh}:${mm}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble';
+    bubble.textContent = entry.text;
+
+    row.appendChild(meta);
+    row.appendChild(bubble);
+    box.appendChild(row);
+    while (box.children.length > 70) {
       box.removeChild(box.firstChild);
     }
     box.scrollTop = box.scrollHeight;
@@ -638,6 +698,13 @@
       $('chat-input').value = '';
       send({ type: 'chat', text });
     };
+
+    document.querySelectorAll('[data-phrase]').forEach((btn) => {
+      btn.onclick = () => {
+        window.PartySound.pop();
+        send({ type: 'chat', text: btn.dataset.phrase });
+      };
+    });
   }
 
   initUI();

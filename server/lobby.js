@@ -10,6 +10,7 @@ const {
   randInt,
 } = require('./games/common');
 const { GAME_ENGINES } = require('./games');
+const { checkContent, sanitizeNickname } = require('./moderation');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const PROFILES_FILE = path.join(DATA_DIR, 'players.json');
@@ -53,7 +54,7 @@ class LobbyManager {
   }
 
   onConnect(ws) {
-    this.connections.set(ws, { ws, clientId: null, roomCode: null });
+    this.connections.set(ws, { ws, clientId: null, roomCode: null, chatTimestamps: [] });
 
     ws.on('message', (raw) => {
       let msg;
@@ -98,7 +99,7 @@ class LobbyManager {
 
     if (msg.type === 'auth') {
       const clientId = String(msg.clientId || '').slice(0, 48) || `p_${Date.now()}_${randInt(100, 999)}`;
-      const cleanName = String(msg.name || '小玩家').trim().slice(0, 14) || '小玩家';
+      const cleanName = sanitizeNickname(msg.name);
       const avatar = AVATARS.includes(msg.avatar) ? msg.avatar : AVATARS[0];
 
       let profile = this.profiles.get(clientId);
@@ -138,8 +139,15 @@ class LobbyManager {
 
     switch (msg.type) {
       case 'update_profile': {
-        const cleanName = String(msg.name || '').trim().slice(0, 14);
-        if (cleanName) profile.name = cleanName;
+        const rawName = String(msg.name || '').trim().slice(0, 14);
+        if (rawName) {
+          const check = checkContent(rawName);
+          if (!check.ok) {
+            ws.sendJSON({ type: 'toast', text: '⚠️ 暱稱包含不當詞彙或連結，已保留原設定！' });
+            return;
+          }
+          profile.name = check.cleanText;
+        }
         if (AVATARS.includes(msg.avatar)) profile.avatar = msg.avatar;
         this.saveProfiles();
         // Update in-room representation if seated
@@ -302,16 +310,37 @@ class LobbyManager {
       case 'chat': {
         const room = this.rooms.get(conn.roomCode);
         if (!room) return;
-        const text = String(msg.text || '').trim().slice(0, 60);
-        if (!text) return;
-        room.broadcast({
-          type: 'chat',
+        const now = Date.now();
+        conn.chatTimestamps = (conn.chatTimestamps || []).filter((t) => now - t < 10000);
+        if (conn.chatTimestamps.length > 0 && now - conn.chatTimestamps[conn.chatTimestamps.length - 1] < 600) {
+          ws.sendJSON({ type: 'chat_blocked', reason: '打字太快囉，請稍等一下再送出～' });
+          return;
+        }
+        if (conn.chatTimestamps.length >= 6) {
+          ws.sendJSON({ type: 'chat_blocked', reason: '發言太頻繁囉，請休息幾秒再聊天！' });
+          return;
+        }
+
+        const rawText = String(msg.text || '').trim().slice(0, 80);
+        const mod = checkContent(rawText);
+        if (!mod.ok) {
+          ws.sendJSON({ type: 'chat_blocked', reason: mod.reason, category: mod.category });
+          return;
+        }
+
+        conn.chatTimestamps.push(now);
+        const entry = {
+          id: `c_${now}_${randInt(100, 999)}`,
+          kind: 'user',
           fromId: profile.clientId,
           fromName: profile.name,
           avatar: profile.avatar,
-          text,
-          ts: Date.now(),
-        });
+          isHost: room.hostId === profile.clientId,
+          text: mod.cleanText,
+          ts: now,
+        };
+        room.pushChat(entry);
+        room.broadcast({ type: 'chat', ...entry });
         break;
       }
     }
@@ -655,9 +684,17 @@ class Room {
         round: this.engine ? this.engine.round : 0,
         phase: this.engine ? this.engine.phase : 'waiting',
         timeLeft: this.engine ? this.engine.timeLeft : 0,
+        chatLog: this.chatLog,
         game: this.engine ? this.engine.getGameState() : null,
       },
     };
+  }
+
+  pushChat(entry) {
+    this.chatLog.push(entry);
+    if (this.chatLog.length > 40) {
+      this.chatLog.shift();
+    }
   }
 
   broadcast(payload) {

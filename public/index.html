@@ -203,15 +203,25 @@
       <!-- Side Social Chat & Reactions -->
       <aside class="social-card">
         <div class="social-head">
-          <span>💬 同桌互動區</span>
-          <span class="spec-badge" id="room-spec-count">👀 0 觀戰</span>
+          <span>💬 同房即時聊天</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="shield-badge" title="自動過濾色情、不當言詞、廣告與連結">🛡️ 安全過濾</span>
+            <span class="spec-badge" id="room-spec-count">👀 0 觀戰</span>
+          </div>
         </div>
         <div class="reaction-bar" id="reaction-bar"></div>
+        <div class="quick-chat-bar" id="quick-chat-bar">
+          <button type="button" class="quick-phrase-btn" data-phrase="嗨大家好！👋">嗨大家好！</button>
+          <button type="button" class="quick-phrase-btn" data-phrase="太神啦！🔥">太神啦！</button>
+          <button type="button" class="quick-phrase-btn" data-phrase="笑死哈哈 😂">笑死哈哈</button>
+          <button type="button" class="quick-phrase-btn" data-phrase="加油加油！🍀">加油！</button>
+          <button type="button" class="quick-phrase-btn" data-phrase="再來一局！🎉">再來一局！</button>
+        </div>
         <div class="chat-messages" id="chat-messages">
-          <div class="chat-sys">歡迎來到牌桌！快點貼圖或聊天跟大家互動吧～</div>
+          <div class="chat-sys">歡迎來到牌桌！本對話框已開啟安全過濾（禁止色情、不當言詞、廣告及連結）</div>
         </div>
         <form class="chat-form" id="chat-form">
-          <input id="chat-input" type="text" maxlength="60" placeholder="輸入聊天內容..." autocomplete="off" />
+          <input id="chat-input" type="text" maxlength="80" placeholder="和同房成員聊聊（禁止連結／廣告）..." autocomplete="off" />
           <button type="submit" class="btn btn-primary btn-sm">送出</button>
         </form>
       </aside>
