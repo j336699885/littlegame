@@ -95,6 +95,7 @@
     ws.onclose = () => {
       state.connected = false;
       updateConnPill();
+      if (window.PartyVoice) window.PartyVoice.leave(true);
       setTimeout(connect, 2000);
     };
   }
@@ -168,6 +169,9 @@
           window.PartySound.win();
           window.spawnConfetti(36);
         }
+        if (window.PartyVoice) {
+          window.PartyVoice.syncMembers(state.room.voiceMembers || [], state.clientId);
+        }
         renderRoom();
         break;
       }
@@ -175,9 +179,33 @@
       case 'left_room':
         state.room = null;
         state.renderedChatIds.clear();
+        if (window.PartyVoice) window.PartyVoice.leave(true);
         $('chat-messages').innerHTML = '<div class="chat-sys">歡迎來到牌桌！本對話框已開啟安全過濾（禁止色情、不當言詞、廣告及連結）</div>';
         renderViewSwitch();
         break;
+
+      case 'voice_peer_joined':
+        if (window.PartyVoice) window.PartyVoice.handlePeerJoined(msg.clientId, state.clientId);
+        if (msg.clientId !== state.clientId) {
+          showToast(`🎙️ ${msg.name} 加入了語音通話`);
+        }
+        break;
+
+      case 'voice_peer_left':
+        if (window.PartyVoice) window.PartyVoice.handlePeerLeft(msg.clientId);
+        break;
+
+      case 'voice_signal':
+        if (window.PartyVoice) window.PartyVoice.handleSignal(msg.fromId, msg.signal);
+        break;
+
+      case 'voice_speaking': {
+        const seatEl = document.querySelector(`[data-seat-id="${msg.clientId}"]`);
+        if (seatEl) seatEl.classList.toggle('is-speaking', Boolean(msg.speaking));
+        const chipEl = document.querySelector(`[data-voice-chip="${msg.clientId}"]`);
+        if (chipEl) chipEl.classList.toggle('is-speaking', Boolean(msg.speaking));
+        break;
+      }
 
       case 'toast':
         showToast(msg.text);
@@ -364,22 +392,27 @@
 
     // Seats strip
     const turnId = room.game?.currentTurnId;
+    const voiceMap = new Map((room.voiceMembers || []).map((v) => [v.clientId, v]));
     $('seats-strip').innerHTML = room.players
       .map((p) => {
         const isMe = p.id === state.clientId;
         const isHost = p.id === room.hostId;
         const isTurn = turnId === p.id;
+        const vm = voiceMap.get(p.id);
+        const voiceIcon = vm ? (vm.muted ? '🔇' : '🎙️') : '';
         return `
-          <div class="seat-card ${isMe ? 'is-me' : ''} ${isTurn ? 'is-turn' : ''}" data-seat-id="${p.id}">
+          <div class="seat-card ${isMe ? 'is-me' : ''} ${isTurn ? 'is-turn' : ''} ${vm?.speaking ? 'is-speaking' : ''}" data-seat-id="${p.id}">
             <div class="seat-avatar">${p.avatar}</div>
             <div class="seat-info">
-              <div class="seat-name">${esc(p.name)} ${isMe ? '(你)' : ''}</div>
+              <div class="seat-name">${esc(p.name)} ${isMe ? '(你)' : ''} ${voiceIcon}</div>
               <div class="seat-chips">🪙 ${p.chips}</div>
             </div>
             ${isHost ? '<span class="seat-badge">👑 房主</span>' : p.isBot ? '<span class="seat-badge">🤖 電腦</span>' : ''}
           </div>`;
       })
       .join('');
+
+    renderVoiceBar();
 
     const isHost = room.hostId === state.clientId;
     const myPlayer = room.players.find((p) => p.id === state.clientId) || null;
@@ -428,6 +461,88 @@
       $('podium-panel').classList.remove('hidden');
       renderPodium(room, isHost);
     }
+  }
+
+  function renderVoiceBar() {
+    const row = $('voice-controls-row');
+    const membersRow = $('voice-members-row');
+    if (!row || !membersRow || !state.room) return;
+
+    const voiceList = state.room.voiceMembers || [];
+    const inVoice = window.PartyVoice && window.PartyVoice.isActive();
+    const isMuted = window.PartyVoice && window.PartyVoice.isMuted();
+    const isDeaf = window.PartyVoice && window.PartyVoice.isDeafened();
+
+    if (!inVoice) {
+      row.innerHTML = `
+        <button type="button" class="btn btn-mint btn-sm" id="btn-voice-join" style="flex:1;">🎙️ 加入語音通話</button>
+        <span style="font-size:12px;font-weight:800;color:#2b8a3e;">${voiceList.length > 0 ? `${voiceList.length} 人通話中` : '即時語音'}</span>
+      `;
+      const joinBtn = $('btn-voice-join');
+      if (joinBtn) {
+        joinBtn.onclick = async () => {
+          window.PartySound.pop();
+          const res = await window.PartyVoice.join(() => state.clientId);
+          if (!res.ok) showToast(`⚠️ ${res.reason}`);
+        };
+      }
+    } else {
+      row.innerHTML = `
+        <button type="button" class="btn ${isMuted ? 'btn-soft' : 'btn-mint'} btn-sm" id="btn-voice-mute">
+          ${isMuted ? '🔇 已靜音' : '🎙️ 麥克風開'}
+        </button>
+        <button type="button" class="btn ${isDeaf ? 'btn-soft' : 'btn-sky'} btn-sm" id="btn-voice-deaf" title="靜音/開啟他人語音">
+          ${isDeaf ? '🔕 聽筒關' : '🎧 聽筒開'}
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-voice-leave">📞 退出</button>
+      `;
+      $('btn-voice-mute').onclick = () => {
+        window.PartySound.click();
+        window.PartyVoice.toggleMute();
+      };
+      $('btn-voice-deaf').onclick = () => {
+        window.PartySound.click();
+        window.PartyVoice.toggleDeafen();
+      };
+      $('btn-voice-leave').onclick = () => {
+        window.PartySound.click();
+        window.PartyVoice.leave(false);
+      };
+    }
+
+    if (voiceList.length === 0) {
+      membersRow.innerHTML = '';
+      return;
+    }
+
+    const allPeople = [...(state.room.players || []), ...(state.room.spectators || [])];
+    const pMap = new Map(allPeople.map((p) => [p.id, p]));
+    membersRow.innerHTML = voiceList
+      .map((vm) => {
+        const person = pMap.get(vm.clientId);
+        if (!person) return '';
+        const isMe = vm.clientId === state.clientId;
+        const localMuted = !isMe && window.PartyVoice && window.PartyVoice.isPeerLocallyMuted(vm.clientId);
+        return `
+          <button type="button" class="voice-member-chip ${vm.speaking ? 'is-speaking' : ''} ${vm.muted || localMuted ? 'is-muted' : ''}"
+            data-voice-chip="${vm.clientId}"
+            title="${isMe ? '你的麥克風狀態' : '點擊可單獨靜音/取消靜音此人'}">
+            <span>${person.avatar}</span>
+            <span>${esc(person.name)}</span>
+            <span>${vm.muted || localMuted ? '🔇' : '🔊'}</span>
+          </button>`;
+      })
+      .join('');
+
+    membersRow.querySelectorAll('[data-voice-chip]').forEach((btn) => {
+      const pid = btn.dataset.voiceChip;
+      if (pid === state.clientId) return;
+      btn.onclick = () => {
+        window.PartySound.click();
+        window.PartyVoice.toggleLocalPeerMute(pid);
+        renderVoiceBar();
+      };
+    });
   }
 
   function renderHostControls(room) {
@@ -707,6 +822,13 @@
     });
   }
 
+  if (window.PartyVoice) {
+    window.PartyVoice.init({
+      send,
+      getClientId: () => state.clientId,
+      onStatusChange: renderVoiceBar,
+    });
+  }
   initUI();
   connect();
 })();

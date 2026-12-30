@@ -343,6 +343,71 @@ class LobbyManager {
         room.broadcast({ type: 'chat', ...entry });
         break;
       }
+
+      case 'voice_join': {
+        const room = this.rooms.get(conn.roomCode);
+        if (!room || !room.hasHuman(profile.clientId)) return;
+        room.voiceMembers.set(profile.clientId, {
+          clientId: profile.clientId,
+          muted: Boolean(msg.muted),
+          speaking: false,
+        });
+        room.broadcast({ type: 'voice_peer_joined', clientId: profile.clientId, name: profile.name });
+        room.broadcastState();
+        break;
+      }
+
+      case 'voice_leave': {
+        const room = this.rooms.get(conn.roomCode);
+        if (!room) return;
+        if (room.voiceMembers.delete(profile.clientId)) {
+          room.broadcast({ type: 'voice_peer_left', clientId: profile.clientId });
+          room.broadcastState();
+        }
+        break;
+      }
+
+      case 'voice_mute': {
+        const room = this.rooms.get(conn.roomCode);
+        if (!room) return;
+        const vm = room.voiceMembers.get(profile.clientId);
+        if (vm) {
+          vm.muted = Boolean(msg.muted);
+          if (vm.muted) vm.speaking = false;
+          room.broadcastState();
+        }
+        break;
+      }
+
+      case 'voice_speaking': {
+        const room = this.rooms.get(conn.roomCode);
+        if (!room) return;
+        const vm = room.voiceMembers.get(profile.clientId);
+        if (vm) {
+          vm.speaking = Boolean(msg.speaking) && !vm.muted;
+          room.broadcast({
+            type: 'voice_speaking',
+            clientId: profile.clientId,
+            speaking: vm.speaking,
+          });
+        }
+        break;
+      }
+
+      case 'voice_signal': {
+        const room = this.rooms.get(conn.roomCode);
+        if (!room) return;
+        const targetId = String(msg.targetId || '');
+        if (!targetId || !room.voiceMembers.has(profile.clientId) || !room.voiceMembers.has(targetId)) {
+          return;
+        }
+        this.sendToClient(targetId, {
+          type: 'voice_signal',
+          fromId: profile.clientId,
+          signal: msg.signal,
+        });
+        break;
+      }
     }
   }
 
@@ -437,11 +502,19 @@ class Room {
     this.engine = null;
     this.podium = [];
     this.chatLog = [];
+    this.voiceMembers = new Map();
 
     this.addHuman(hostProfile, false);
     for (let i = 0; i < (opts.botCount || 0); i++) {
       this.addBot();
     }
+  }
+
+  hasHuman(clientId) {
+    return (
+      this.players.some((p) => !p.isBot && p.id === clientId) ||
+      this.spectators.some((s) => s.id === clientId)
+    );
   }
 
   getGameMeta() {
@@ -493,6 +566,9 @@ class Room {
     const sIdx = this.spectators.findIndex((s) => s.id === clientId);
     if (sIdx !== -1) {
       this.spectators.splice(sIdx, 1);
+    }
+    if (this.voiceMembers.delete(clientId)) {
+      this.broadcast({ type: 'voice_peer_left', clientId });
     }
 
     if (this.hostId === clientId) {
@@ -685,6 +761,7 @@ class Room {
         phase: this.engine ? this.engine.phase : 'waiting',
         timeLeft: this.engine ? this.engine.timeLeft : 0,
         chatLog: this.chatLog,
+        voiceMembers: Array.from(this.voiceMembers.values()),
         game: this.engine ? this.engine.getGameState() : null,
       },
     };
