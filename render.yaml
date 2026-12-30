@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: party-boardgame-lounge
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev || true
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production

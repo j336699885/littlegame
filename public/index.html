@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>歡樂派對桌遊屋｜9款多人同樂小遊戲</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" id="brand-home" title="歡樂派對桌遊屋">
+        <span class="brand-icon">🎪</span>
+        <div>
+          <div class="brand-title">歡樂派對桌遊屋</div>
+          <div class="brand-sub">9 款多人快節奏同樂牌桌</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="conn-pill" id="conn-pill">
+        <span class="dot"></span>
+        <span id="conn-text">連線中...</span>
+      </div>
+
+      <button class="btn-pill btn-bailout hidden" id="btn-bailout" title="金幣低於 100 可免費領取愛心救濟金">
+        💖 領取救濟金 +500
+      </button>
+
+      <div class="coin-pill" title="大廳總金幣">
+        <span>🪙</span>
+        <strong id="header-coins">1000</strong>
+      </div>
+
+      <button class="profile-pill" id="btn-edit-profile" title="修改暱稱與可愛頭像">
+        <span class="profile-avatar" id="header-avatar">🐻</span>
+        <span class="profile-name" id="header-name">小玩家</span>
+        <span class="edit-tag">✏️</span>
+      </button>
+
+      <button class="btn-icon" id="btn-sound" title="切換音效">🔊</button>
+    </div>
+  </header>
+
+  <!-- LOBBY VIEW -->
+  <main id="lobby-view" class="lobby-view">
+    <section class="hero-card">
+      <div class="hero-text">
+        <div class="hero-badge">✨ 免等待！揪同桌朋友隨時開局</div>
+        <h1>挑一張可愛牌桌，來場多輪派對對決！</h1>
+        <p>每場遊戲預設多輪賽制，無論 2～6 人連線或搭配 AI 萌寵陪玩，隨時都能歡樂開局。純虛擬代幣同樂，沒錢還能無限領取愛心救濟金！</p>
+      </div>
+      <div class="hero-join">
+        <div class="join-box">
+          <label for="join-code-input">輸入 4 位房號快速入桌</label>
+          <div class="join-row">
+            <input id="join-code-input" type="text" maxlength="6" placeholder="例如 4829" autocomplete="off" />
+            <button class="btn btn-primary" id="btn-join-code">入座開玩</button>
+            <button class="btn btn-soft" id="btn-spectate-code">👀 觀戰</button>
+          </div>
+          <div class="online-hint">目前大廳在線人數：<strong id="online-count">1</strong> 人</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="lobby-grid">
+      <!-- Left: 9 Games -->
+      <section class="games-section">
+        <div class="section-head">
+          <h2>🎲 9 款精選同樂小遊戲</h2>
+          <span class="section-sub">點擊「開一桌」即可設定輪數與陪玩電腦</span>
+        </div>
+        <div id="catalog-grid" class="catalog-grid"></div>
+      </section>
+
+      <!-- Right: Open Tables + Leaderboard -->
+      <aside class="lobby-sidebar">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>🪑 公開進行中的牌桌</h3>
+            <span class="badge-count" id="open-rooms-count">0</span>
+          </div>
+          <div id="open-rooms-list" class="open-rooms-list">
+            <div class="empty-tip">目前還沒有公開牌桌，快從左邊開一桌當房主吧！</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>🏆 金幣富豪榜</h3>
+            <span class="badge-sub">前 12 名</span>
+          </div>
+          <div id="leaderboard-list" class="leaderboard-list"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ROOM / TABLE VIEW -->
+  <main id="room-view" class="room-view hidden">
+    <div class="room-bar">
+      <div class="room-bar-left">
+        <button class="btn btn-soft btn-sm" id="btn-leave-room">← 回到大廳</button>
+        <button class="room-code-pill" id="btn-copy-room" title="點擊複製邀請連結">
+          <span>房號</span>
+          <strong id="room-code-text">0000</strong>
+          <span class="copy-hint">📋 複製邀請</span>
+        </button>
+      </div>
+
+      <div class="room-bar-center">
+        <span class="room-game-emoji" id="room-game-emoji">🎈</span>
+        <span class="room-game-name" id="room-game-name">崩盤</span>
+        <span class="round-pill" id="room-round-pill">準備中</span>
+        <span class="timer-pill hidden" id="room-timer-pill">⏱ <strong id="room-timer-text">0</strong>s</span>
+      </div>
+
+      <div class="room-bar-right">
+        <button class="btn btn-soft btn-sm" id="btn-show-rules">📖 玩法說明</button>
+      </div>
+    </div>
+
+    <!-- Seated Players Strip -->
+    <section id="seats-strip" class="seats-strip"></section>
+
+    <!-- Main Table Stage -->
+    <div class="room-workspace">
+      <section class="stage-card" id="stage-card">
+        <!-- Waiting Setup View -->
+        <div id="waiting-panel" class="waiting-panel hidden">
+          <div class="waiting-header">
+            <div class="waiting-game-hero">
+              <div class="waiting-emoji" id="waiting-emoji">🎈</div>
+              <div>
+                <h2 id="waiting-title">崩盤 — 氣球飛高高</h2>
+                <p id="waiting-desc"></p>
+              </div>
+            </div>
+            <div id="spectator-seat-banner" class="spectator-banner hidden">
+              <span>你目前正在觀戰席</span>
+              <button class="btn btn-mint btn-sm" id="btn-take-seat">🪑 我要入座遊玩</button>
+            </div>
+          </div>
+
+          <div id="host-controls" class="host-controls">
+            <div class="control-block">
+              <label>🎮 切換本桌遊戲（9 款任選）</label>
+              <div id="host-game-picker" class="host-game-picker"></div>
+            </div>
+
+            <div class="control-row">
+              <div class="control-block">
+                <label>🔁 每局輪數（多輪更耐玩！）</label>
+                <div class="pill-group" id="host-rounds-picker">
+                  <button class="chip-btn" data-rounds="3">3 輪（快玩）</button>
+                  <button class="chip-btn active" data-rounds="5">5 輪（標準）</button>
+                  <button class="chip-btn" data-rounds="7">7 輪（加長）</button>
+                  <button class="chip-btn" data-rounds="10">10 輪（馬拉松）</button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <label>🤖 AI 萌寵陪玩</label>
+                <div class="pill-group">
+                  <button class="btn btn-soft btn-sm" id="btn-add-bot">＋ 加入電腦</button>
+                  <button class="btn btn-soft btn-sm" id="btn-remove-bot">－ 移除電腦</button>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <label>🌐 公開大廳可見</label>
+                <button class="chip-btn" id="btn-toggle-public">🔓 公開牌桌</button>
+              </div>
+            </div>
+
+            <div class="start-wrap">
+              <button class="btn btn-primary btn-lg" id="btn-start-match">🚀 開始多輪對決！</button>
+            </div>
+          </div>
+
+          <div id="guest-wait-notice" class="guest-wait-notice hidden">
+            <div class="pulse-dot"></div>
+            <span>等待房主調整設定並按下開始遊戲... 你可以先傳表情貼圖跟大家打招呼！</span>
+          </div>
+        </div>
+
+        <!-- Active Game Mount -->
+        <div id="game-stage" class="game-stage hidden"></div>
+
+        <!-- Podium / Match Finished View -->
+        <div id="podium-panel" class="podium-panel hidden">
+          <h2>🏆 本局多輪對決總結算！</h2>
+          <p class="podium-sub">依據最終桌上籌碼排名，發放大廳金幣獎勵</p>
+          <div id="podium-list" class="podium-list"></div>
+          <div id="podium-actions" class="podium-actions"></div>
+        </div>
+      </section>
+
+      <!-- Side Social Chat & Reactions -->
+      <aside class="social-card">
+        <div class="social-head">
+          <span>💬 同桌互動區</span>
+          <span class="spec-badge" id="room-spec-count">👀 0 觀戰</span>
+        </div>
+        <div class="reaction-bar" id="reaction-bar"></div>
+        <div class="chat-messages" id="chat-messages">
+          <div class="chat-sys">歡迎來到牌桌！快點貼圖或聊天跟大家互動吧～</div>
+        </div>
+        <form class="chat-form" id="chat-form">
+          <input id="chat-input" type="text" maxlength="60" placeholder="輸入聊天內容..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">送出</button>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Create Room Modal -->
+  <div id="modal-create" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="create-modal-title">🎈 開設新牌桌</h3>
+        <button class="btn-close" data-close="modal-create">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="create-modal-rules" class="modal-rules"></p>
+
+        <div class="form-group">
+          <label>選擇本局輪數（拉長每局體驗）</label>
+          <div class="pill-group" id="create-rounds-group">
+            <button type="button" class="chip-btn" data-val="3">3 輪</button>
+            <button type="button" class="chip-btn active" data-val="5">5 輪</button>
+            <button type="button" class="chip-btn" data-val="7">7 輪</button>
+            <button type="button" class="chip-btn" data-val="10">10 輪</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>預設 AI 陪玩人數（隨時可增減）</label>
+          <div class="pill-group" id="create-bots-group">
+            <button type="button" class="chip-btn" data-val="0">0 位（純真人）</button>
+            <button type="button" class="chip-btn" data-val="1">1 位</button>
+            <button type="button" class="chip-btn active" data-val="2">2 位</button>
+            <button type="button" class="chip-btn" data-val="3">3 位</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="create-public-check" checked />
+            <span>顯示在公開大廳（不勾選則僅限輸入房號／連結加入）</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-soft" data-close="modal-create">取消</button>
+        <button class="btn btn-primary" id="btn-confirm-create">✨ 立即建立牌桌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Edit Modal -->
+  <div id="modal-profile" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🐾 設定你的可愛角色</h3>
+        <button class="btn-close" data-close="modal-profile">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="profile-name-input">玩家暱稱</label>
+          <input id="profile-name-input" type="text" maxlength="14" placeholder="輸入你的暱稱" />
+        </div>
+        <div class="form-group">
+          <label>挑選頭像</label>
+          <div id="avatar-picker" class="avatar-picker"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-soft" data-close="modal-profile">取消</button>
+        <button class="btn btn-primary" id="btn-save-profile">💾 儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="rules-modal-title">📖 遊戲玩法</h3>
+        <button class="btn-close" data-close="modal-rules">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="rules-modal-body" class="modal-rules"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" data-close="modal-rules">知道了！</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/sound.js"></script>
+  <script src="/js/games/crash.js"></script>
+  <script src="/js/games/horse.js"></script>
+  <script src="/js/games/blackjack.js"></script>
+  <script src="/js/games/dice.js"></script>
+  <script src="/js/games/hilo.js"></script>
+  <script src="/js/games/coin.js"></script>
+  <script src="/js/games/blindbox.js"></script>
+  <script src="/js/games/cannon.js"></script>
+  <script src="/js/games/treasure.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

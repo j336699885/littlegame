@@ -1,0 +1,12 @@
+{
+  "name": "dub-lounge-party-games",
+  "version": "1.0.0",
+  "description": "可愛桌遊休閒風多人派對小遊戲網站（9款快速牌桌遊戲）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
