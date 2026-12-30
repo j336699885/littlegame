@@ -4,10 +4,11 @@
   const state = {
     ws: null,
     connected: false,
-    clientId: localStorage.getItem('party_client_id') || '',
+    authed: false,
+    clientId: '',
     profile: {
-      name: localStorage.getItem('party_name') || '小玩家',
-      avatar: localStorage.getItem('party_avatar') || '🐻',
+      name: '小玩家',
+      avatar: '🐻',
       coins: 1000,
     },
     catalog: [],
@@ -19,12 +20,20 @@
     createRounds: 5,
     createBots: 2,
     renderedChatIds: new Set(),
+    pendingQueue: [],
     pendingJoinCode: new URLSearchParams(window.location.search).get('room') || '',
   };
 
-  if (!state.clientId) {
+  try {
+    state.clientId = localStorage.getItem('party_client_id') || '';
+    state.profile.name = localStorage.getItem('party_name') || '小玩家';
+    state.profile.avatar = localStorage.getItem('party_avatar') || '🐻';
+    if (!state.clientId) {
+      state.clientId = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem('party_client_id', state.clientId);
+    }
+  } catch (_) {
     state.clientId = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    localStorage.setItem('party_client_id', state.clientId);
   }
 
   const $ = (id) => document.getElementById(id);
@@ -60,21 +69,51 @@
     }
   };
 
-  function send(obj) {
+  function sendRaw(obj) {
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify(obj));
+      return true;
     }
+    return false;
   }
 
+  function send(obj) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN && state.authed) {
+      state.ws.send(JSON.stringify(obj));
+      return true;
+    }
+    // Queue important actions if server is waking up / reconnecting
+    if (obj && obj.type && obj.type !== 'ping') {
+      state.pendingQueue.push(obj);
+      if (state.pendingQueue.length > 5) state.pendingQueue.shift();
+      showToast('⏳ 正在連線伺服器，連線後自動為您執行...');
+      if (!state.ws || state.ws.readyState === WebSocket.CLOSED || state.ws.readyState === WebSocket.CLOSING) {
+        connect();
+      }
+    }
+    return false;
+  }
+
+  let reconnectTimer = null;
+  let keepaliveTimer = null;
+
   function connect() {
+    if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${window.location.host}`);
     state.ws = ws;
+    state.authed = false;
 
     ws.onopen = () => {
       state.connected = true;
       updateConnPill();
-      send({
+      sendRaw({
         type: 'auth',
         clientId: state.clientId,
         name: state.profile.name,
@@ -94,10 +133,24 @@
 
     ws.onclose = () => {
       state.connected = false;
+      state.authed = false;
       updateConnPill();
       if (window.PartyVoice) window.PartyVoice.leave(true);
-      setTimeout(connect, 2000);
+      if (!reconnectTimer) {
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connect();
+        }, 1800);
+      }
     };
+  }
+
+  if (!keepaliveTimer) {
+    keepaliveTimer = setInterval(() => {
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        sendRaw({ type: 'ping' });
+      }
+    }, 20000);
   }
 
   function updateConnPill() {
@@ -117,6 +170,7 @@
   function handleServerMessage(msg) {
     switch (msg.type) {
       case 'welcome':
+        state.authed = true;
         state.profile = msg.profile;
         state.catalog = msg.catalog || [];
         state.avatars = msg.avatars || state.avatars;
@@ -129,6 +183,10 @@
           const code = state.pendingJoinCode;
           state.pendingJoinCode = '';
           send({ type: 'join_room', code });
+        }
+        while (state.pendingQueue.length > 0) {
+          const queued = state.pendingQueue.shift();
+          sendRaw(queued);
         }
         break;
 
@@ -232,8 +290,10 @@
   }
 
   function saveLocalProfile() {
-    localStorage.setItem('party_name', state.profile.name);
-    localStorage.setItem('party_avatar', state.profile.avatar);
+    try {
+      localStorage.setItem('party_name', state.profile.name);
+      localStorage.setItem('party_avatar', state.profile.avatar);
+    } catch (_) {}
   }
 
   function renderHeader() {
@@ -830,5 +890,6 @@
     });
   }
   initUI();
+  $('catalog-grid').innerHTML = '<div class="empty-tip" style="grid-column:1/-1;">⏳ 正在連線遊戲大廳（若雲端主機剛喚醒約需 10～20 秒）...</div>';
   connect();
 })();

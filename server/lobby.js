@@ -96,6 +96,20 @@ class LobbyManager {
   handleMessage(ws, msg) {
     const conn = this.connections.get(ws);
     if (!conn || !msg || typeof msg.type !== 'string') return;
+    if (msg.type === 'ping') {
+      ws.sendJSON({ type: 'pong' });
+      return;
+    }
+
+    try {
+      this._dispatchMessage(ws, conn, msg);
+    } catch (err) {
+      console.error('handleMessage error:', err);
+      ws.sendJSON({ type: 'toast', text: '⚠️ 伺服器處理操作時發生異常，請重試一次！' });
+    }
+  }
+
+  _dispatchMessage(ws, conn, msg) {
 
     if (msg.type === 'auth') {
       const clientId = String(msg.clientId || '').slice(0, 48) || `p_${Date.now()}_${randInt(100, 999)}`;
