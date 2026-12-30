@@ -90,7 +90,9 @@ window.GameRenderers.crash = function renderCrash(container, ctx) {
       <div>近期紀錄：${historyHtml || '<span style="color:#8b7364;font-size:12px;">尚無紀錄</span>'}</div>
     </div>
     <div class="crash-arena">
-      <div id="crash-balloon" class="crash-balloon">${phase === 'round_result' ? '💥' : '🎈'}</div>
+      <div class="crash-cloud" style="top:24px;animation-delay:0s;">☁️</div>
+      <div class="crash-cloud" style="top:76px;animation-delay:3.2s;font-size:26px;">☁️</div>
+      <div id="crash-balloon" class="crash-balloon ${phase === 'flying' ? 'wobble' : ''}">${phase === 'round_result' ? '💥' : '🎈'}</div>
       <div id="crash-mult" class="crash-mult">${g.multiplier.toFixed(2)}x</div>
     </div>
     ${controlsHtml}
@@ -114,6 +116,7 @@ window.GameRenderers.crash = function renderCrash(container, ctx) {
   if (cashBtn) {
     cashBtn.onclick = () => {
       window.PartySound.coin();
+      if (window.spawnConfetti) window.spawnConfetti(12);
       sendAction({ op: 'cashout' });
     };
   }

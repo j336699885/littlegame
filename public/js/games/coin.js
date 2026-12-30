@@ -72,7 +72,7 @@ window.GameRenderers.coin = function renderCoin(container, ctx) {
       <div class="phase-banner">${phaseText}</div>
     </div>
     <div class="coin-stage">
-      <div class="giant-coin ${phase === 'flipping' ? 'spinning' : ''}">${coinFace}</div>
+      <div class="giant-coin ${phase === 'flipping' ? 'spinning' : ''}">${phase === 'flipping' ? '✨' : coinFace}</div>
       <div style="margin-top:10px;font-weight:800;color:#8b7364;">
         ${g.lastFlip ? `上一次開出：${flipLabel}` : '連翻 5 次最高可達 32x 倍率！'}
       </div>

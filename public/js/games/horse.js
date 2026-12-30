@@ -56,7 +56,7 @@ window.GameRenderers.horse = function renderHorse(container, ctx) {
             <div style="font-size:12px;color:#8b7364;">賠率 ${r.odds}x</div>
           </div>
           <div class="horse-bar">
-            <div class="horse-runner" data-runner-id="${r.id}" style="left:${pct}%;">${r.emoji}</div>
+            <div class="horse-runner ${phase === 'racing' ? 'galloping' : ''}" data-runner-id="${r.id}" style="left:${pct}%;">${r.emoji}</div>
           </div>
           <div style="text-align:right;font-weight:900;" data-pct-id="${r.id}">
             ${isWinner ? '👑 冠軍' : `${Math.round(r.progress)}%`}

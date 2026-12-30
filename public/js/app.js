@@ -45,6 +45,20 @@
     setTimeout(() => el.remove(), 3400);
   }
 
+  window.spawnConfetti = function spawnConfetti(count = 28) {
+    const colors = ['#FF7B6B', '#FFD147', '#4ECDC4', '#5EB8FF', '#F783AC', '#A78BFA'];
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left = `${Math.random() * 100}vw`;
+      el.style.background = colors[i % colors.length];
+      el.style.animationDuration = `${1.6 + Math.random() * 1.4}s`;
+      el.style.animationDelay = `${Math.random() * 0.25}s`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3300);
+    }
+  };
+
   function send(obj) {
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify(obj));
@@ -130,14 +144,28 @@
       case 'room_state': {
         const prevPhase = state.room?.phase;
         const prevStatus = state.room?.status;
+        const prevTime = state.room?.timeLeft;
         state.room = msg.room;
-        if (prevPhase !== state.room.phase && state.room.phase === 'round_result') {
-          if (state.room.gameId === 'crash' || state.room.gameId === 'cannon') {
-            window.PartySound.boom();
+        if (prevPhase !== state.room.phase) {
+          if (state.room.phase === 'rolling') window.PartySound.dice();
+          else if (state.room.phase === 'flipping' || state.room.phase === 'revealing') window.PartySound.flip();
+          else if (state.room.phase === 'dealer_turn') window.PartySound.card();
+          else if (state.room.phase === 'firing') window.PartySound.boom();
+          else if (state.room.phase === 'round_result') {
+            if (state.room.gameId === 'crash') window.PartySound.boom();
+            else window.PartySound.cheer();
           }
+        } else if (
+          state.room.status === 'playing' &&
+          state.room.timeLeft > 0 &&
+          state.room.timeLeft <= 3 &&
+          prevTime !== state.room.timeLeft
+        ) {
+          window.PartySound.tick();
         }
         if (prevStatus !== 'finished' && state.room.status === 'finished') {
           window.PartySound.win();
+          window.spawnConfetti(36);
         }
         renderRoom();
         break;
@@ -541,7 +569,8 @@
 
     $('btn-edit-profile').onclick = openProfileModal;
     $('btn-bailout').onclick = () => {
-      window.PartySound.coin();
+      window.PartySound.heart();
+      window.spawnConfetti(16);
       send({ type: 'claim_bailout' });
     };
 

@@ -23,7 +23,7 @@ window.GameRenderers.blindbox = function renderBlindBox(container, ctx) {
 
       if (b.revealed && b.item) {
         return `
-          <div class="mystery-box disabled" style="background:#fffdf9;border-color:${picker ? '#ff922b' : '#dee2e6'};">
+          <div class="mystery-box revealed-pop disabled" style="background:#fffdf9;border-color:${picker ? '#ff922b' : '#dee2e6'};">
             <div style="font-size:34px;">${b.item.emoji}</div>
             <div style="font-weight:900;font-size:14px;margin-top:4px;">${esc(b.item.name)}</div>
             <div style="font-weight:900;color:${b.item.points >= 0 ? '#2b8a3e' : '#e03131'};font-size:14px;">${b.item.points} 分</div>
